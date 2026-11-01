@@ -38,8 +38,8 @@ fn on_midi_file_loaded(
     ctx: &mut Context,
 ) {
     if let Some((midi, path)) = res {
+        data.song = Some(Song::from_path(midi, &path));
         ctx.config.set_last_opened_song(Some(path));
-        data.song = Some(Song::new(midi));
     }
     data.is_loading = false;
 }
