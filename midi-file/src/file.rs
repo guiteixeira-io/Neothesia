@@ -1,6 +1,33 @@
 use crate::{MidiTrack, program_track::ProgramTrack, tempo_track::TempoTrack};
-use midly::{Format, Smf, Timing};
+use midly::{Format, MetaMessage, Smf, Timing, TrackEventKind};
 use std::{fs, path::Path, sync::Arc};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TimeSignature {
+    /// Position in quarter notes where it starts
+    pub quarters: f64,
+    pub numerator: u8,
+    pub denominator: u8,
+}
+
+impl TimeSignature {
+    pub const COMMON: Self = Self {
+        quarters: 0.0,
+        numerator: 4,
+        denominator: 4,
+    };
+
+    pub fn measure_quarters(&self) -> f64 {
+        self.numerator as f64 * 4.0 / self.denominator as f64
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Measure {
+    /// Position in quarter notes
+    pub quarters: f64,
+    pub time_signature: TimeSignature,
+}
 
 #[derive(Debug, Clone)]
 pub struct MidiFile {
@@ -10,6 +37,10 @@ pub struct MidiFile {
     pub program_track: ProgramTrack,
     pub tempo_track: TempoTrack,
     pub measures: Arc<[std::time::Duration]>,
+    /// Musical counterpart of `measures`
+    pub bars: Arc<[Measure]>,
+    /// Sharps (positive) or flats (negative), if the file says so
+    pub key_signature: Option<i8>,
 }
 
 impl MidiFile {
@@ -68,6 +99,32 @@ impl MidiFile {
             })
             .collect();
 
+        let mut signatures = Vec::new();
+        let mut key_signature = None;
+        for events in smf.tracks.iter() {
+            let mut pulses = 0u64;
+            for event in events {
+                pulses += event.delta.as_int() as u64;
+                match event.kind {
+                    TrackEventKind::Meta(MetaMessage::TimeSignature(num, den, _, _))
+                        if num > 0 && den < 7 =>
+                    {
+                        signatures.push(TimeSignature {
+                            quarters: pulses as f64 / u_per_quarter_note as f64,
+                            numerator: num,
+                            denominator: 1 << den,
+                        });
+                    }
+                    TrackEventKind::Meta(MetaMessage::KeySignature(sharps, _)) => {
+                        key_signature.get_or_insert(sharps.clamp(-7, 7));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        signatures.sort_by(|a, b| a.quarters.total_cmp(&b.quarters));
+
+        let mut bars = Vec::new();
         let measures = {
             let last_note_end = tracks
                 .iter()
@@ -79,13 +136,33 @@ impl MidiFile {
                     }
                 });
 
+            let ppq = u_per_quarter_note as f64;
             let mut masures = Vec::new();
+            let mut quarters = 0.0;
             let mut time = std::time::Duration::ZERO;
-            let mut id = 0;
+            let mut first = true;
             while time <= last_note_end {
-                time = tempo_track.pulses_to_duration(id * u_per_quarter_note as u64 * 4);
+                let time_signature = signatures
+                    .iter()
+                    .rev()
+                    .find(|s| s.quarters <= quarters + 1e-6)
+                    .copied()
+                    .unwrap_or(TimeSignature::COMMON);
+                if !first {
+                    quarters += time_signature.measure_quarters();
+                }
+                first = false;
+                time = tempo_track.pulses_to_duration((quarters * ppq).round() as u64);
                 masures.push(time);
-                id += 1;
+                bars.push(Measure {
+                    quarters,
+                    time_signature: signatures
+                        .iter()
+                        .rev()
+                        .find(|s| s.quarters <= quarters + 1e-6)
+                        .copied()
+                        .unwrap_or(TimeSignature::COMMON),
+                });
             }
 
             masures
@@ -100,6 +177,8 @@ impl MidiFile {
             program_track,
             tempo_track,
             measures: measures.into(),
+            bars: bars.into(),
+            key_signature,
         })
     }
 }

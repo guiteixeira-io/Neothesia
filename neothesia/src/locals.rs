@@ -322,6 +322,14 @@ pub mod settings {
         }
     }
 
+    pub fn sheet_music() -> String {
+        "Sheet Music".into()
+    }
+
+    pub fn sheet_music_subtitle() -> String {
+        "Score above the falling notes, Tab toggles it while playing".into()
+    }
+
     pub fn fingering() -> String {
         match LOCAL.as_str() {
             "pl" => "Palcowanie".into(),

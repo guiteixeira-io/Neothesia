@@ -42,6 +42,9 @@ pub struct WaterfallConfigV1 {
 
     #[serde(default = "default_fingering_on_keys")]
     pub fingering_on_keys: bool,
+
+    #[serde(default = "default_sheet_music")]
+    pub sheet_music: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -58,6 +61,7 @@ impl Default for WaterfallConfig {
             note_naming: NoteNaming::default(),
             fingering: default_fingering(),
             fingering_on_keys: default_fingering_on_keys(),
+            sheet_music: default_sheet_music(),
         })
     }
 }
@@ -280,6 +284,10 @@ fn default_animation_offset() -> f32 {
 
 fn default_note_labels() -> bool {
     false
+}
+
+fn default_sheet_music() -> bool {
+    true
 }
 
 fn default_fingering() -> bool {

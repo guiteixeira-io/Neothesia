@@ -485,6 +485,18 @@ impl super::MenuScene {
 
                         if render_toggler()
                             .icon(icons::note_names_icon())
+                            .title(locals::settings::sheet_music())
+                            .subtitle(locals::settings::sheet_music_subtitle())
+                            .value(ctx.config.sheet_music())
+                            .build(ui, rows)
+                        {
+                            ctx.config.set_sheet_music(!ctx.config.sheet_music());
+                        }
+
+                        spacer(ui);
+
+                        if render_toggler()
+                            .icon(icons::note_names_icon())
                             .title(locals::settings::fingering())
                             .subtitle(locals::settings::fingering_subtitle())
                             .value(ctx.config.fingering())

@@ -1,9 +1,10 @@
 use midi_file::{MidiNote, midly::MidiMessage};
 use neothesia_core::{
     fingering::{Fingering, NoteKey},
+    notation::Score,
     render::{
         FingeringLabels, GlowRenderer, GuidelineRenderer, NoteLabels, QuadInstance, QuadRenderer,
-        TextRenderer,
+        SheetMusic, TextRenderer,
     },
 };
 use std::time::Duration;
@@ -44,6 +45,8 @@ pub struct PlayingScene {
 
     note_labels: Option<NoteLabels>,
     fingering_labels: Option<FingeringLabels>,
+    sheet_music: SheetMusic,
+    show_sheet_music: bool,
     /// Note picked for fingering edit
     selected_note: Option<MidiNote>,
     /// Time the waterfall was last rendered at
@@ -116,6 +119,12 @@ impl PlayingScene {
             )
         });
 
+        let sheet_music = SheetMusic::new(
+            build_score(&song, ctx.config.fingering()),
+            ctx.quad_renderer_factory.new_renderer(),
+            ctx.text_renderer_factory.new_renderer(),
+        );
+
         let player = MidiPlayer::new(
             ctx.output_manager.connection().clone(),
             song,
@@ -138,6 +147,8 @@ impl PlayingScene {
             guidelines,
             note_labels,
             fingering_labels,
+            sheet_music,
+            show_sheet_music: false,
             selected_note: None,
             waterfall_time: 0.0,
             text_renderer,
@@ -315,6 +326,9 @@ impl PlayingScene {
         if event.left_mouse_pressed()
             && self.player.is_paused()
             && ctx.window_state.cursor_logical_position.y > 75.0
+            && !(self.show_sheet_music
+                && ctx.window_state.cursor_logical_position.y
+                    < SheetMusic::height(ctx.window_state.logical_size.height))
         {
             self.selected_note = self.note_at_cursor(ctx);
             if self.selected_note.is_some() {
@@ -372,6 +386,8 @@ impl PlayingScene {
         let fingering =
             Fingering::compute(&song.file.tracks, &song.fingering_parts(), &song.fingering);
 
+        self.sheet_music.set_score(build_score(song, true));
+
         if let Some(labels) = self.fingering_labels.as_mut() {
             labels.set_fingering(fingering);
         }
@@ -424,6 +440,21 @@ impl Scene for PlayingScene {
             );
         }
         self.update_fingering_selection(ctx);
+
+        self.show_sheet_music = ctx.config.sheet_music();
+        if ctx.config.sheet_music() {
+            let file = &self.player.song().file;
+            let now = Duration::from_secs_f32(time.max(0.0));
+            let tempo = file.tempo_track.tempo_at(now);
+            let quarters = file.tempo_track.quarters_at(now);
+            self.sheet_music.update(
+                ctx.window_state.logical_size,
+                ctx.window_state.physical_size,
+                ctx.window_state.scale_factor as f32,
+                quarters,
+                tempo,
+            );
+        }
 
         self.update_glow(delta);
 
@@ -484,6 +515,9 @@ impl Scene for PlayingScene {
         if let Some(fingering_labels) = &self.fingering_labels {
             fingering_labels.render_keys(rpass);
         }
+        if self.show_sheet_music {
+            self.sheet_music.render(rpass);
+        }
         self.text_renderer.render(rpass);
 
         self.nuon_renderer.render(rpass);
@@ -505,6 +539,10 @@ impl Scene for PlayingScene {
             ctx.proxy
                 .send_event(NeothesiaEvent::MainMenu(Some(self.player.song().clone())))
                 .ok();
+        }
+
+        if event.key_released(Key::Named(NamedKey::Tab)) {
+            ctx.config.set_sheet_music(!ctx.config.sheet_music());
         }
 
         if event.key_released(Key::Named(NamedKey::Space)) {
@@ -531,6 +569,12 @@ impl Scene for PlayingScene {
         self.player.user_midi_event(channel, message);
         self.keyboard.user_midi_event(message);
     }
+}
+
+fn build_score(song: &Song, show_fingers: bool) -> Score {
+    let parts = song.fingering_parts();
+    let fingering = Fingering::compute(&song.file.tracks, &parts, &song.fingering);
+    Score::from_midi(&song.file, &parts, &fingering, show_fingers)
 }
 
 fn handle_settings_input(

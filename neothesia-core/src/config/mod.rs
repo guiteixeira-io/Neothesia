@@ -276,6 +276,14 @@ impl Config {
         self.waterfall.note_labels
     }
 
+    pub fn sheet_music(&self) -> bool {
+        self.waterfall.sheet_music
+    }
+
+    pub fn set_sheet_music(&mut self, show: bool) {
+        self.waterfall.sheet_music = show;
+    }
+
     pub fn fingering(&self) -> bool {
         self.waterfall.fingering
     }

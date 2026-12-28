@@ -6,6 +6,7 @@ pub use wgpu_jumpstart::{Color, Gpu, TransformUniform, Uniform};
 
 pub mod config;
 pub mod fingering;
+pub mod notation;
 pub use nuon::font_system;
 pub mod render;
 pub mod utils;

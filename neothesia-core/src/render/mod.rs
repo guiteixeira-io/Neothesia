@@ -6,6 +6,7 @@ mod image;
 mod keyboard;
 mod note_labels;
 mod quad;
+mod sheet_music;
 mod text;
 mod waterfall;
 
@@ -17,5 +18,6 @@ pub use image::{Image, ImageIdentifier, ImageRenderer};
 pub use keyboard::{KeyState as KeyboardKeyState, KeyboardRenderer};
 pub use note_labels::NoteLabels;
 pub use quad::{QuadInstance, QuadRenderer, QuadRendererFactory};
+pub use sheet_music::SheetMusic;
 pub use text::{TextAlign, TextRenderer, TextRendererFactory, glyphon};
 pub use waterfall::{LiveWaterfallRenderer, NoteList, WaterfallRenderer};

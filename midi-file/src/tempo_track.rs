@@ -78,6 +78,30 @@ impl TempoTrack {
         id.and_then(|id| self.events.get(id))
     }
 
+    pub fn pulses_per_quarter_note(&self) -> u16 {
+        self.pulses_per_quarter_note
+    }
+
+    fn tempo_event_at(&self, time: Duration) -> Option<&TempoEvent> {
+        let id = self.events.partition_point(|e| e.timestamp <= time);
+        id.checked_sub(1).map(|id| &self.events[id])
+    }
+
+    /// Microseconds per quarter note at `time`
+    pub fn tempo_at(&self, time: Duration) -> u32 {
+        self.tempo_event_at(time).map_or(500_000, |e| e.tempo)
+    }
+
+    /// Musical position (in quarter notes) of `time`
+    pub fn quarters_at(&self, time: Duration) -> f64 {
+        let ppq = self.pulses_per_quarter_note as f64;
+        let (pulses, start) = self
+            .tempo_event_at(time)
+            .map_or((0, Duration::ZERO), |e| (e.absolute_pulses, e.timestamp));
+        let delta = time.saturating_sub(start).as_micros() as f64;
+        pulses as f64 / ppq + delta / self.tempo_at(time).max(1) as f64
+    }
+
     pub fn pulses_to_duration(&self, event_pulses: u64) -> Duration {
         let tempo_event = self.tempo_event_for_pulses(event_pulses);
 
