@@ -136,7 +136,9 @@ impl Score {
             .iter()
             .map(|n| (snap(n.start), snap(n.end), *n))
             .collect();
-        snapped.sort_by_key(|(onset, _, n)| (*onset, n.pitch));
+        snapped.sort_by_key(|(onset, _, n)| (*onset, n.pitch, n.staff));
+        // Some files repeat a note, one head is enough
+        snapped.dedup_by_key(|(onset, _, n)| (*onset, n.pitch, n.staff));
 
         let mut beam_id = 0;
         let measures = bars
@@ -422,6 +424,13 @@ mod tests {
             .map(|&p| note(0.0, 1.0, p, RIGHT))
             .collect();
         assert_eq!(guess_key(&notes), 4);
+    }
+
+    #[test]
+    fn repeated_note_gets_one_head() {
+        let notes = [note(0.0, 4.0, 72, RIGHT), note(0.0, 4.0, 72, RIGHT)];
+        let score = Score::new(&notes, &[(0.0, TimeSignature::COMMON)], Some(0));
+        assert_eq!(score.measures[0].staves[RIGHT][0].heads.len(), 1);
     }
 
     #[test]
